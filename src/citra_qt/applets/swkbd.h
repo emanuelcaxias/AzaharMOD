@@ -101,6 +101,7 @@ private:
     void ToggleCase();
     void ToggleSymbols();
     void UpdateKeyLabels();
+    bool IsNumberPad() const;
     void UpdateLengthLabel();
     void ShowInlineValidationError(Frontend::ValidationError error);
     void ClearValidationError();

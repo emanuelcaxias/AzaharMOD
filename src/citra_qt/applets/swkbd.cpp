@@ -81,6 +81,24 @@ void ShowValidationError(QWidget* parent, Frontend::ValidationError error, int m
                           GetValidationErrorMessage(error, max_text_length));
 }
 
+std::array<QString, 4> GetLetterRows(bool uppercase) {
+    return {
+        QStringLiteral("1234567890"),
+        uppercase ? QStringLiteral("QWERTYUIOP") : QStringLiteral("qwertyuiop"),
+        uppercase ? QStringLiteral("ASDFGHJKL") : QStringLiteral("asdfghjkl"),
+        uppercase ? QStringLiteral("ZXCVBNM") : QStringLiteral("zxcvbnm"),
+    };
+}
+
+std::array<QString, 4> GetNumberPadRows() {
+    return {
+        QStringLiteral("123"),
+        QStringLiteral("456"),
+        QStringLiteral("789"),
+        QStringLiteral("0"),
+    };
+}
+
 } // Anonymous namespace
 
 QtKeyboardValidator::QtKeyboardValidator(QtKeyboard* keyboard_) : keyboard(keyboard_) {}
@@ -229,12 +247,7 @@ QtSoftwareKeyboardDialog::QtSoftwareKeyboardDialog(QWidget* parent, QtKeyboard* 
     validation_label->setVisible(false);
 
     auto* const keys = new QGridLayout;
-    const QString rows[] = {
-        QStringLiteral("1234567890"),
-        QStringLiteral("QWERTYUIOP"),
-        QStringLiteral("ASDFGHJKL"),
-        QStringLiteral("ZXCVBNM"),
-    };
+    const auto rows = IsNumberPad() ? GetNumberPadRows() : GetLetterRows(uppercase);
 
     for (int row = 0; row < std::size(rows); ++row) {
         std::vector<QPushButton*> key_button_row;
@@ -259,6 +272,8 @@ QtSoftwareKeyboardDialog::QtSoftwareKeyboardDialog(QWidget* parent, QtKeyboard* 
     shift_button->setCheckable(true);
     shift_button->setChecked(uppercase);
     symbols_button = new QPushButton(tr("Symbols"));
+    shift_button->setEnabled(!IsNumberPad());
+    symbols_button->setEnabled(!IsNumberPad());
     auto* const space = new QPushButton(tr("Space"));
     auto* const backspace = new QPushButton(tr("Backspace"));
     auto* const ok = new QPushButton(tr(Frontend::SWKBD_BUTTON_OKAY));
@@ -333,6 +348,10 @@ void QtSoftwareKeyboardDialog::Cancel() {
 }
 
 void QtSoftwareKeyboardDialog::ToggleCase() {
+    if (IsNumberPad()) {
+        return;
+    }
+
     uppercase = !uppercase;
     shift_button->setChecked(uppercase);
     if (!symbols) {
@@ -341,6 +360,10 @@ void QtSoftwareKeyboardDialog::ToggleCase() {
 }
 
 void QtSoftwareKeyboardDialog::ToggleSymbols() {
+    if (IsNumberPad()) {
+        return;
+    }
+
     if (!symbols) {
         symbols = true;
         symbol_page = 0;
@@ -358,12 +381,7 @@ void QtSoftwareKeyboardDialog::ToggleSymbols() {
 }
 
 void QtSoftwareKeyboardDialog::UpdateKeyLabels() {
-    const std::array<QString, 4> letter_rows{
-        QStringLiteral("1234567890"),
-        uppercase ? QStringLiteral("QWERTYUIOP") : QStringLiteral("qwertyuiop"),
-        uppercase ? QStringLiteral("ASDFGHJKL") : QStringLiteral("asdfghjkl"),
-        uppercase ? QStringLiteral("ZXCVBNM") : QStringLiteral("zxcvbnm"),
-    };
+    const auto letter_rows = IsNumberPad() ? GetNumberPadRows() : GetLetterRows(uppercase);
     const std::array<std::array<QString, 4>, 2> symbol_rows{{
         {
             QStringLiteral("1234567890"),
@@ -388,6 +406,10 @@ void QtSoftwareKeyboardDialog::UpdateKeyLabels() {
 
     shift_button->setEnabled(!symbols);
     symbols_button->setText(symbols ? (symbol_page == 0 ? tr("More") : tr("ABC")) : tr("Symbols"));
+}
+
+bool QtSoftwareKeyboardDialog::IsNumberPad() const {
+    return keyboard->config.type == Frontend::KeyboardType::NumPad;
 }
 
 void QtSoftwareKeyboardDialog::UpdateLengthLabel() {
