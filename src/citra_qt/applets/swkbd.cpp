@@ -341,7 +341,16 @@ void QtSoftwareKeyboardDialog::ToggleCase() {
 }
 
 void QtSoftwareKeyboardDialog::ToggleSymbols() {
-    symbols = !symbols;
+    if (!symbols) {
+        symbols = true;
+        symbol_page = 0;
+    } else if (symbol_page == 0) {
+        symbol_page = 1;
+    } else {
+        symbols = false;
+        symbol_page = 0;
+    }
+
     UpdateKeyLabels();
     if (symbols && button_rows[selected_row][selected_column] == shift_button) {
         SetSelectedButton(static_cast<int>(button_rows.size()) - 1, 1);
@@ -355,13 +364,21 @@ void QtSoftwareKeyboardDialog::UpdateKeyLabels() {
         uppercase ? QStringLiteral("ASDFGHJKL") : QStringLiteral("asdfghjkl"),
         uppercase ? QStringLiteral("ZXCVBNM") : QStringLiteral("zxcvbnm"),
     };
-    const std::array<QString, 4> symbol_rows{
-        QStringLiteral("1234567890"),
-        QStringLiteral("-_.,!?@#&"),
-        QStringLiteral("'\":;()[]\\"),
-        QStringLiteral("+*=<>%~"),
-    };
-    const auto& rows = symbols ? symbol_rows : letter_rows;
+    const std::array<std::array<QString, 4>, 2> symbol_rows{{
+        {
+            QStringLiteral("1234567890"),
+            QStringLiteral("-_.,!?@#&/"),
+            QStringLiteral("'\":;()[]\\"),
+            QStringLiteral("+*=<>%~"),
+        },
+        {
+            QStringLiteral("{}[]()<>|\\"),
+            QStringLiteral("$%^`~+-=*/"),
+            QStringLiteral("@#&.,?!:;"),
+            QStringLiteral("'\"_`~/\\"),
+        },
+    }};
+    const std::array<QString, 4>& rows = symbols ? symbol_rows[symbol_page] : letter_rows;
 
     for (int row = 0; row < static_cast<int>(key_buttons.size()); ++row) {
         for (int column = 0; column < static_cast<int>(key_buttons[row].size()); ++column) {
@@ -370,7 +387,7 @@ void QtSoftwareKeyboardDialog::UpdateKeyLabels() {
     }
 
     shift_button->setEnabled(!symbols);
-    symbols_button->setText(symbols ? tr("ABC") : tr("Symbols"));
+    symbols_button->setText(symbols ? (symbol_page == 0 ? tr("More") : tr("ABC")) : tr("Symbols"));
 }
 
 void QtSoftwareKeyboardDialog::UpdateLengthLabel() {

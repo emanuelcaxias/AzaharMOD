@@ -128,6 +128,7 @@ private:
     QPalette selected_button_palette;
     int selected_row = 0;
     int selected_column = 0;
+    int symbol_page = 0;
     bool uppercase = true;
     bool symbols = false;
 
