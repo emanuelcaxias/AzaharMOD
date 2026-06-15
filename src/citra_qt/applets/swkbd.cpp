@@ -237,21 +237,20 @@ QtSoftwareKeyboardDialog::QtSoftwareKeyboardDialog(QWidget* parent, QtKeyboard* 
     };
 
     for (int row = 0; row < std::size(rows); ++row) {
+        std::vector<QPushButton*> key_button_row;
         std::vector<QPushButton*> button_row;
         for (int column = 0; column < rows[row].size(); ++column) {
             const QString value = rows[row].mid(column, 1);
             auto* const button = new QPushButton(value);
             button->setMinimumHeight(42);
             button->setFocusPolicy(Qt::NoFocus);
-            if (value.front().isLetter()) {
-                letter_buttons.push_back(button);
-            }
-            connect(button, &QPushButton::clicked, this, [this, button] {
-                AppendText(button->text());
-            });
+            connect(button, &QPushButton::clicked, this,
+                    [this, button] { AppendText(button->text()); });
             keys->addWidget(button, row, column);
+            key_button_row.push_back(button);
             button_row.push_back(button);
         }
+        key_buttons.push_back(std::move(key_button_row));
         button_rows.push_back(std::move(button_row));
     }
 
@@ -259,12 +258,13 @@ QtSoftwareKeyboardDialog::QtSoftwareKeyboardDialog(QWidget* parent, QtKeyboard* 
     shift_button = new QPushButton(tr("Shift"));
     shift_button->setCheckable(true);
     shift_button->setChecked(uppercase);
+    symbols_button = new QPushButton(tr("Symbols"));
     auto* const space = new QPushButton(tr("Space"));
     auto* const backspace = new QPushButton(tr("Backspace"));
     auto* const ok = new QPushButton(tr(Frontend::SWKBD_BUTTON_OKAY));
     auto* const cancel = new QPushButton(tr(Frontend::SWKBD_BUTTON_CANCEL));
 
-    for (auto* const button : {shift_button, space, backspace, ok, cancel}) {
+    for (auto* const button : {shift_button, symbols_button, space, backspace, ok, cancel}) {
         button->setMinimumHeight(42);
         button->setFocusPolicy(Qt::NoFocus);
     }
@@ -276,14 +276,16 @@ QtSoftwareKeyboardDialog::QtSoftwareKeyboardDialog(QWidget* parent, QtKeyboard* 
                                      palette().color(QPalette::HighlightedText));
 
     connect(shift_button, &QPushButton::clicked, this, [this] { ToggleCase(); });
+    connect(symbols_button, &QPushButton::clicked, this, [this] { ToggleSymbols(); });
     connect(space, &QPushButton::clicked, this, [this] { AppendText(QStringLiteral(" ")); });
     connect(backspace, &QPushButton::clicked, this, [this] { Backspace(); });
     connect(ok, &QPushButton::clicked, this, [this] { Submit(); });
     connect(cancel, &QPushButton::clicked, this, [this] { Cancel(); });
 
-    button_rows.push_back({shift_button, space, backspace, ok, cancel});
+    button_rows.push_back({shift_button, symbols_button, space, backspace, ok, cancel});
 
     controls->addWidget(shift_button);
+    controls->addWidget(symbols_button);
     controls->addWidget(space);
     controls->addWidget(backspace);
     controls->addWidget(ok);
@@ -332,10 +334,43 @@ void QtSoftwareKeyboardDialog::Cancel() {
 
 void QtSoftwareKeyboardDialog::ToggleCase() {
     uppercase = !uppercase;
-    for (auto* const button : letter_buttons) {
-        button->setText(uppercase ? button->text().toUpper() : button->text().toLower());
-    }
     shift_button->setChecked(uppercase);
+    if (!symbols) {
+        UpdateKeyLabels();
+    }
+}
+
+void QtSoftwareKeyboardDialog::ToggleSymbols() {
+    symbols = !symbols;
+    UpdateKeyLabels();
+    if (symbols && button_rows[selected_row][selected_column] == shift_button) {
+        SetSelectedButton(static_cast<int>(button_rows.size()) - 1, 1);
+    }
+}
+
+void QtSoftwareKeyboardDialog::UpdateKeyLabels() {
+    const std::array<QString, 4> letter_rows{
+        QStringLiteral("1234567890"),
+        uppercase ? QStringLiteral("QWERTYUIOP") : QStringLiteral("qwertyuiop"),
+        uppercase ? QStringLiteral("ASDFGHJKL") : QStringLiteral("asdfghjkl"),
+        uppercase ? QStringLiteral("ZXCVBNM") : QStringLiteral("zxcvbnm"),
+    };
+    const std::array<QString, 4> symbol_rows{
+        QStringLiteral("1234567890"),
+        QStringLiteral("-_.,!?@#&"),
+        QStringLiteral("'\":;()[]\\"),
+        QStringLiteral("+*=<>%~"),
+    };
+    const auto& rows = symbols ? symbol_rows : letter_rows;
+
+    for (int row = 0; row < static_cast<int>(key_buttons.size()); ++row) {
+        for (int column = 0; column < static_cast<int>(key_buttons[row].size()); ++column) {
+            key_buttons[row][column]->setText(rows[row].mid(column, 1));
+        }
+    }
+
+    shift_button->setEnabled(!symbols);
+    symbols_button->setText(symbols ? tr("ABC") : tr("Symbols"));
 }
 
 void QtSoftwareKeyboardDialog::UpdateLengthLabel() {
@@ -376,8 +411,7 @@ void QtSoftwareKeyboardDialog::MoveSelection(int row_delta, int column_delta) {
     int next_column = selected_column;
     if (row_delta != 0) {
         const auto* const selected_button = button_rows[selected_row][selected_column];
-        next_column = FindClosestColumnInRow(
-            next_row, selected_button->geometry().center().x());
+        next_column = FindClosestColumnInRow(next_row, selected_button->geometry().center().x());
     } else {
         next_column += column_delta;
         if (next_column < 0) {
@@ -395,8 +429,7 @@ int QtSoftwareKeyboardDialog::FindClosestColumnInRow(int row, int source_x) cons
     int closest_distance = std::numeric_limits<int>::max();
 
     for (int column = 0; column < static_cast<int>(button_rows[row].size()); ++column) {
-        const int distance =
-            std::abs(button_rows[row][column]->geometry().center().x() - source_x);
+        const int distance = std::abs(button_rows[row][column]->geometry().center().x() - source_x);
         if (distance < closest_distance) {
             closest_column = column;
             closest_distance = distance;

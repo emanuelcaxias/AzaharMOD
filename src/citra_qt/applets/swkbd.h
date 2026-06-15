@@ -99,6 +99,8 @@ private:
     void Cancel();
     void Submit();
     void ToggleCase();
+    void ToggleSymbols();
+    void UpdateKeyLabels();
     void UpdateLengthLabel();
     void ShowInlineValidationError(Frontend::ValidationError error);
     void ClearValidationError();
@@ -114,18 +116,20 @@ private:
     QLabel* length_label;
     QLabel* validation_label;
     QPushButton* shift_button;
+    QPushButton* symbols_button;
     QTimer* controller_poll_timer;
     QtKeyboard* keyboard;
     QString text;
     u8 button;
+    std::vector<std::vector<QPushButton*>> key_buttons;
     std::vector<std::vector<QPushButton*>> button_rows;
-    std::vector<QPushButton*> letter_buttons;
     SoftwareKeyboardInputInterpreter input_interpreter;
     QPalette default_button_palette;
     QPalette selected_button_palette;
     int selected_row = 0;
     int selected_column = 0;
     bool uppercase = true;
+    bool symbols = false;
 
     friend class QtKeyboard;
 };
